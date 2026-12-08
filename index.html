@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siatkówka – lista obecności</title>
+<style>
+  :root{--bg:#f3f6fb;--card:#fff;--text:#14213d;--muted:#5b6b86;--line:#d9e1ee;--blue:#1f4e8c;--sun:#f4c430;--sun-text:#14213d;--ok:#1f7a4d}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1829;--card:#18243b;--text:#eef2fa;--muted:#9fb0cc;--line:#2b3a57;--blue:#6fa3e8;--sun:#f4c430;--sun-text:#14213d;--ok:#5fd09a}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+  header{padding:20px 16px 8px;max-width:560px;margin:0 auto}
+  h1{margin:0;font-size:1.5rem}
+  #status{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
+  main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+  #days{display:flex;gap:8px;overflow-x:auto;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:2}
+  .day{flex:0 0 auto;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:8px 14px;font-size:.95rem;text-align:center;cursor:pointer}
+  .day small{display:block;color:var(--muted);font-size:.75rem}
+  .day[aria-pressed="true"]{border-color:var(--blue);background:var(--blue);color:#fff}
+  .day[aria-pressed="true"] small{color:#dbe7fa}
+  .summary{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px}
+  .summary h2{margin:0;font-size:1.1rem}
+  #count{font-size:1.1rem;font-weight:700;color:var(--ok)}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .person{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:1rem;text-align:left;cursor:pointer}
+  .box{flex:0 0 28px;height:28px;border-radius:8px;border:2px solid var(--muted);display:grid;place-items:center;font-weight:800;color:transparent}
+  .person[aria-pressed="true"]{border-color:var(--sun);background:color-mix(in srgb,var(--sun) 18%,var(--card))}
+  .person[aria-pressed="true"] .box{background:var(--sun);border-color:var(--sun);color:var(--sun-text)}
+  .person:focus-visible,.day:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  #empty{padding:24px;text-align:center;color:var(--muted)}
+  #tabs{display:flex;gap:8px;padding:8px 0 0}
+  .tab{flex:1;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:10px;font-size:1rem;font-weight:600;cursor:pointer}
+  .tab[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+  .tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  #months{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+  .row b{white-space:nowrap}
+  .hint{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Siatkówka – lista obecności</h1>
+  <p id="status">Łączenie…</p>
+</header>
+<main>
+  <div id="tabs">
+    <button class="tab" type="button" id="tabList">Lista</button>
+    <button class="tab" type="button" id="tabSum">Podsumowanie</button>
+  </div>
+  <div id="listView">
+    <div id="days" role="group" aria-label="Wybierz dzień treningu"></div>
+    <div class="summary"><h2 id="dayTitle"></h2><span id="count"></span></div>
+    <ul id="list"></ul>
+    <div id="empty" hidden>Brak nadchodzących treningów.</div>
+  </div>
+  <div id="sumView" hidden>
+    <div id="months" role="group" aria-label="Wybierz miesiąc"></div>
+    <p class="hint" id="sumHint"></p>
+    <ul id="sumList"></ul>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+  // Konfiguracja Firebase
+  const firebaseConfig = {
+    apiKey: "AIzaSyCLy3d5nMBnijNfaNHGeNan-ddW_XaAwB4",
+    authDomain: "lista-obecnosci-siatkowka.firebaseapp.com",
+    databaseURL: "https://lista-obecnosci-siatkowka-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "lista-obecnosci-siatkowka",
+    storageBucket: "lista-obecnosci-siatkowka.firebasestorage.app",
+    messagingSenderId: "580843854201",
+    appId: "1:580843854201:web:6e8d5b4433ba15644337a8"
+  };
+
+  // Osoby (kolejność jak w arkuszu)
+  const PEOPLE = [
+    "Dobrzyńska Aneta","Dudziak Katarzyna","Goślińska Joanna","Gudynowska Olga",
+    "Hańczyk-Baumert Anna","Krośnicka Marta","Kudaś Patrycja","Lóssa Joanna",
+    "Machalska Karolina","Namiota Aneta","Oczujda Agnieszka","Pankiewicz-Sobisiak Julia",
+    "Paszczyńska Kamila","Pracharczyk-Pucher Marcysia","Pracka - Gudynowska Aleksandra",
+    "Rytter Olga","Siuda Joanna","Siuda Katarzyna","Skotarek Monika","Skrzypczak Kinga",
+    "Stachecka Anna","Szczechowiak Karolina","Szymoniak Natalia","Wojciechowska Marysia",
+    "Woźniak Katarzyna","Zamojcin Paulina"
+  ];
+
+  // Dni treningowe (bez świąt: 25.12 i 01.01). Format: RRRR-MM-DD
+  const ALL_DAYS = ["2026-12-08","2026-12-11","2026-12-14","2026-12-15","2026-12-18",
+                    "2026-12-21","2026-12-22","2026-12-28","2026-12-29"];
+  const WEEKDAYS = ["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"];
+
+  const pad = n => String(n).padStart(2,"0");
+  const today = new Date();
+  const todayKey = today.getFullYear()+"-"+pad(today.getMonth()+1)+"-"+pad(today.getDate());
+  const DAYS = ALL_DAYS.filter(d => d >= todayKey); // poprzednie dni znikają automatycznie
+
+  const statusEl = document.getElementById("status");
+  const daysEl = document.getElementById("days");
+  const listEl = document.getElementById("list");
+  const titleEl = document.getElementById("dayTitle");
+  const countEl = document.getElementById("count");
+  const emptyEl = document.getElementById("empty");
+
+  let selected = DAYS[0];
+  let data = {};
+
+  function fmt(key){
+    const [y,m,d] = key.split("-").map(Number);
+    return {short: pad(d)+"."+pad(m), name: WEEKDAYS[new Date(y,m-1,d).getDay()]};
+  }
+
+  function renderDays(){
+    daysEl.innerHTML = "";
+    DAYS.forEach(key => {
+      const f = fmt(key);
+      const b = document.createElement("button");
+      b.className = "day";
+      b.type = "button";
+      b.setAttribute("aria-pressed", key === selected);
+      b.innerHTML = f.short + "<small>" + f.name + "</small>";
+      b.onclick = () => { selected = key; render(); };
+      daysEl.appendChild(b);
+    });
+  }
+
+  function renderList(){
+    const present = data[selected] || {};
+    const f = fmt(selected);
+    titleEl.textContent = f.name.charAt(0).toUpperCase()+f.name.slice(1)+", "+f.short;
+    countEl.textContent = "Osób: " + Object.keys(present).length;
+    listEl.innerHTML = "";
+    PEOPLE.forEach((name, i) => {
+      const on = !!present[i];
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "person";
+      b.setAttribute("aria-pressed", on);
+      b.innerHTML = '<span class="box">✓</span><span></span>';
+      b.lastChild.textContent = name;
+      b.onclick = () => toggle(selected, i, !on);
+      li.appendChild(b);
+      listEl.appendChild(li);
+    });
+  }
+
+  const MONTHS = ["styczeń","luty","marzec","kwiecień","maj","czerwiec","lipiec","sierpień","wrzesień","październik","listopad","grudzień"];
+  const MONTH_KEYS = [...new Set(ALL_DAYS.map(d => d.slice(0,7)))];
+  let view = "list";
+  let month = MONTH_KEYS.includes(todayKey.slice(0,7)) ? todayKey.slice(0,7) : MONTH_KEYS[MONTH_KEYS.length-1];
+
+  function renderSummary(){
+    const mEl = document.getElementById("months");
+    mEl.innerHTML = "";
+    MONTH_KEYS.forEach(k => {
+      const [y,m] = k.split("-").map(Number);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "day";
+      b.setAttribute("aria-pressed", k === month);
+      b.textContent = MONTHS[m-1] + " " + y;
+      b.onclick = () => { month = k; renderSummary(); };
+      mEl.appendChild(b);
+    });
+    // liczymy treningi, które już się odbyły (do dziś włącznie)
+    const held = ALL_DAYS.filter(d => d.slice(0,7) === month && d <= todayKey);
+    document.getElementById("sumHint").textContent = "Treningi w tym miesiącu do dziś: " + held.length;
+    const ul = document.getElementById("sumList");
+    ul.innerHTML = "";
+    PEOPLE.forEach((name, i) => {
+      const n = held.filter(d => data[d] && data[d][i]).length;
+      const li = document.createElement("li");
+      li.className = "row";
+      li.innerHTML = "<span></span><b>" + n + " z " + held.length + "</b>";
+      li.firstChild.textContent = name;
+      ul.appendChild(li);
+    });
+  }
+
+  function render(){
+    document.getElementById("tabList").setAttribute("aria-pressed", view === "list");
+    document.getElementById("tabSum").setAttribute("aria-pressed", view === "sum");
+    document.getElementById("listView").hidden = view !== "list";
+    document.getElementById("sumView").hidden = view !== "sum";
+    if (view === "sum"){ renderSummary(); return; }
+    if (!DAYS.length){ emptyEl.hidden = false; return; }
+    renderDays(); renderList();
+  }
+  document.getElementById("tabList").onclick = () => { view = "list"; render(); };
+  document.getElementById("tabSum").onclick = () => { view = "sum"; render(); };
+
+  function toggle(day, i, value){
+    const r = db.ref("obecnosc/" + day + "/" + i);
+    (value ? r.set(true) : r.remove()).catch(() => {
+      statusEl.textContent = "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.";
+    });
+  }
+
+  render();
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  db.ref(".info/connected").on("value", s => {
+    statusEl.textContent = s.val() ? "Połączono. Zmiany zapisują się automatycznie." : "Brak połączenia z internetem…";
+  });
+  db.ref("obecnosc").on("value", snap => {
+    data = snap.val() || {};
+    if (view === "sum") renderSummary(); else if (DAYS.length) renderList();
+  }, () => {
+    statusEl.textContent = "Brak dostępu do bazy. Sprawdź konfigurację i reguły Firebase.";
+  });
+</script>
+</body>
+</html>
