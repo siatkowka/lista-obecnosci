@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Siatkówka – lista obecności</title>
 <style>
-  :root{--bg:#f3f6fb;--card:#fff;--text:#14213d;--muted:#5b6b86;--line:#d9e1ee;--blue:#1f4e8c;--sun:#f4c430;--sun-text:#14213d;--ok:#1f7a4d}
-  @media (prefers-color-scheme:dark){:root{--bg:#0f1829;--card:#18243b;--text:#eef2fa;--muted:#9fb0cc;--line:#2b3a57;--blue:#6fa3e8;--sun:#f4c430;--sun-text:#14213d;--ok:#5fd09a}}
+  :root{--bg:#f3f6fb;--card:#fff;--text:#14213d;--muted:#5b6b86;--line:#d9e1ee;--blue:#1f4e8c;--sun:#f4c430;--sun-text:#14213d;--ok:#1f7a4d;--bad:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1829;--card:#18243b;--text:#eef2fa;--muted:#9fb0cc;--line:#2b3a57;--blue:#6fa3e8;--ok:#5fd09a;--bad:#ff8a7a}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
   header{padding:20px 16px 8px;max-width:560px;margin:0 auto}
   h1{margin:0;font-size:1.5rem}
   #status{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
   main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+  main.wide{max-width:1100px}
   #days{display:flex;gap:8px;overflow-x:auto;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:2}
   .day{flex:0 0 auto;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:8px 14px;font-size:.95rem;text-align:center;cursor:pointer}
   .day small{display:block;color:var(--muted);font-size:.75rem}
@@ -26,16 +27,28 @@
   .box{flex:0 0 28px;height:28px;border-radius:8px;border:2px solid var(--muted);display:grid;place-items:center;font-weight:800;color:transparent}
   .person[aria-pressed="true"]{border-color:var(--sun);background:color-mix(in srgb,var(--sun) 18%,var(--card))}
   .person[aria-pressed="true"] .box{background:var(--sun);border-color:var(--sun);color:var(--sun-text)}
-  .person:focus-visible,.day:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .person small{display:block;color:var(--muted);font-size:.75rem}
+  .person:focus-visible,.day:focus-visible,.tab:focus-visible,.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   #empty{padding:24px;text-align:center;color:var(--muted)}
-  #tabs{display:flex;gap:8px;padding:8px 0 0}
+  #tabs{display:flex;gap:8px;padding:8px 0 0;max-width:560px}
   .tab{flex:1;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:10px;font-size:1rem;font-weight:600;cursor:pointer}
   .tab[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
-  .tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   #months{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
-  .row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
-  .row b{white-space:nowrap}
-  .hint{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+  .btn{border:2px solid var(--blue);background:transparent;color:var(--blue);border-radius:10px;padding:8px 14px;font-size:.95rem;font-weight:600;cursor:pointer;margin-bottom:10px}
+  .tbl{overflow-x:auto;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;font-size:.9rem}
+  th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:.75rem;color:var(--muted);font-weight:600}
+  .nm{position:sticky;left:0;background:var(--card);text-align:left;padding-left:10px;padding-right:10px;z-index:1;border-right:1px solid var(--line)}
+  td.ok{color:var(--ok);font-weight:800}
+  td.miss{color:var(--bad);font-weight:800}
+  td.extra{color:var(--blue);font-weight:800}
+  td.pend{color:var(--muted)}
+  tfoot td{font-weight:700;border-bottom:0}
+  .hint{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+  .lock{background:color-mix(in srgb,var(--bad) 12%,var(--card));border:2px solid var(--bad);border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:.9rem}
+  .person:disabled{cursor:default;opacity:.8}
+  .legend{font-size:.8rem;color:var(--muted);margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -43,7 +56,7 @@
   <h1>Siatkówka – lista obecności</h1>
   <p id="status">Łączenie…</p>
 </header>
-<main>
+<main id="main">
   <div id="tabs">
     <button class="tab" type="button" id="tabList">Lista</button>
     <button class="tab" type="button" id="tabSum">Podsumowanie</button>
@@ -51,13 +64,15 @@
   <div id="listView">
     <div id="days" role="group" aria-label="Wybierz dzień treningu"></div>
     <div class="summary"><h2 id="dayTitle"></h2><span id="count"></span></div>
+    <p class="lock" id="lockMsg" hidden>Zapisy na ten dzień są zamknięte (po godz. 20:00). Zmian nie można już wprowadzać.</p>
     <ul id="list"></ul>
     <div id="empty" hidden>Brak nadchodzących treningów.</div>
   </div>
   <div id="sumView" hidden>
     <div id="months" role="group" aria-label="Wybierz miesiąc"></div>
-    <p class="hint" id="sumHint"></p>
-    <ul id="sumList"></ul>
+    <button class="btn" type="button" id="csvBtn">Pobierz do Excela (CSV)</button>
+    <div class="tbl" id="matrix"></div>
+    <p class="legend">✓ była &nbsp; ✗ powinna być, a jej nie było &nbsp; ○ jeszcze przed nią &nbsp; + przyszła poza swoją grupą</p>
   </div>
 </main>
 
@@ -75,85 +90,142 @@
     appId: "1:580843854201:web:6e8d5b4433ba15644337a8"
   };
 
-  // Osoby (kolejność jak w arkuszu)
+  // ======================= OSOBY =======================
+  // id   = stały numer osoby (NIGDY nie zmieniaj i nie używaj dwa razy)
+  // days = dni grupy: Pn Wt Sr Cz Pt So Nd (oddzielone spacją)
+  // Nową osobę dopisz na końcu, z następnym wolnym numerem id.
+  // Kolejność w tej liście nie ma znaczenia: na stronie osoby ułożą się alfabetycznie.
   const PEOPLE = [
-    "Dobrzyńska Aneta","Dudziak Katarzyna","Goślińska Joanna","Gudynowska Olga",
-    "Hańczyk-Baumert Anna","Krośnicka Marta","Kudaś Patrycja","Lóssa Joanna",
-    "Machalska Karolina","Namiota Aneta","Oczujda Agnieszka","Pankiewicz-Sobisiak Julia",
-    "Paszczyńska Kamila","Pracharczyk-Pucher Marcysia","Pracka - Gudynowska Aleksandra",
-    "Rytter Olga","Siuda Joanna","Siuda Katarzyna","Skotarek Monika","Skrzypczak Kinga",
-    "Stachecka Anna","Szczechowiak Karolina","Szymoniak Natalia","Wojciechowska Marysia",
-    "Woźniak Katarzyna","Zamojcin Paulina","Bujakowska Monika","Chorobowicz Anna","Głowacka Aleksandra","Jezierska Dominika","Lesicka-Chrabkowska Karolina","Niciejewska-Haglauer Justyna"
+    {id:0,  name:"Dobrzyńska Aneta", days:"Pn Wt Pt"},
+    {id:1,  name:"Dudziak Katarzyna", days:"Pn Wt Pt"},
+    {id:2,  name:"Goślińska Joanna", days:"Wt Pt"},
+    {id:3,  name:"Gudynowska Olga", days:"Pn"},
+    {id:4,  name:"Hańczyk-Baumert Anna", days:"Wt Pt"},
+    {id:5,  name:"Krośnicka Marta", days:"Pt"},
+    {id:6,  name:"Kudaś Patrycja", days:"Wt Pt"},
+    {id:7,  name:"Lóssa Joanna", days:"Pn"},
+    {id:8,  name:"Machalska Karolina", days:"Pn Wt Pt"},
+    {id:9,  name:"Namiota Aneta", days:"Pn"},
+    {id:10, name:"Oczujda Agnieszka", days:"Wt Pt"},
+    {id:11, name:"Pankiewicz-Sobisiak Julia", days:"Pn"},
+    {id:12, name:"Paszczyńska Kamila", days:"Wt Pt"},
+    {id:13, name:"Pracharczyk-Pucher Marcysia", days:"Pn"},
+    {id:14, name:"Pracka - Gudynowska Aleksandra", days:"Pn"},
+    {id:15, name:"Rytter Olga", days:"Pn Wt Pt"},
+    {id:16, name:"Siuda Joanna", days:"Wt Pt"},
+    {id:17, name:"Siuda Katarzyna", days:"Wt Pt"},
+    {id:18, name:"Skotarek Monika", days:"Pn Wt Pt"},
+    {id:19, name:"Skrzypczak Kinga", days:"Pt"},
+    {id:20, name:"Stachecka Anna", days:"Pn Wt Pt"},
+    {id:21, name:"Szczechowiak Karolina", days:"Wt Pt"},
+    {id:22, name:"Szymoniak Natalia", days:"Pn Wt Pt"},
+    {id:23, name:"Wojciechowska Marysia", days:"Wt Pt"},
+    {id:24, name:"Woźniak Katarzyna", days:"Pn Wt"},
+    {id:25, name:"Zamojcin Paulina", days:"Pn Pt"},
+    // Nowe osoby: uzupełnij dni w cudzysłowie, np. days:"Pn Wt"
+    {id:26, name:"Bujakowska Monika", days:""},
+    {id:27, name:"Chorobowicz Anna", days:""},
+    {id:28, name:"Głowacka Aleksandra", days:""},
+    {id:29, name:"Jezierska Dominika", days:""},
+    {id:30, name:"Lesicka-Chrabkowska Karolina", days:""},
+    {id:31, name:"Niciejewska-Haglauer Justyna", days:""}
+    // Kolejną osobę dopisz po przecinku, z id:32 itd.
   ];
 
-  // Dni treningowe (bez świąt: 25.12 i 01.01). Format: RRRR-MM-DD
+  // ===================== DNI TRENINGOWE =====================
+  // Format RRRR-MM-DD. Nowe daty dopisuj na końcu, po przecinku.
   const ALL_DAYS = ["2026-12-08","2026-12-11","2026-12-14","2026-12-15","2026-12-18",
-                    "2026-12-21","2026-12-22"];
+                    "2026-12-21","2026-12-22","2026-12-28","2026-12-29"];
+  // ==========================================================
+
   const WEEKDAYS = ["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"];
+  const DOW_NAMES = ["Nd","Pn","Wt","Śr","Cz","Pt","So"];
+  const DOW = {Nd:0,Pn:1,Wt:2,Sr:3,"Śr":3,Cz:4,Pt:5,So:6};
+  const MONTHS = ["styczeń","luty","marzec","kwiecień","maj","czerwiec","lipiec","sierpień","wrzesień","październik","listopad","grudzień"];
+
+  PEOPLE.forEach(p => { p.set = new Set(p.days.split(/[\s,]+/).filter(Boolean).map(x => DOW[x])); });
+  const SORTED = [...PEOPLE].sort((a,b) => a.name.localeCompare(b.name, "pl"));
 
   const pad = n => String(n).padStart(2,"0");
-  const today = new Date();
-  const todayKey = today.getFullYear()+"-"+pad(today.getMonth()+1)+"-"+pad(today.getDate());
-  const DAYS = ALL_DAYS.filter(d => d >= todayKey); // poprzednie dni znikają automatycznie
-
-  const statusEl = document.getElementById("status");
-  const daysEl = document.getElementById("days");
-  const listEl = document.getElementById("list");
-  const titleEl = document.getElementById("dayTitle");
-  const countEl = document.getElementById("count");
-  const emptyEl = document.getElementById("empty");
-
-  let selected = DAYS[0];
-  let data = {};
-
-  function fmt(key){
-    const [y,m,d] = key.split("-").map(Number);
-    return {short: pad(d)+"."+pad(m), name: WEEKDAYS[new Date(y,m-1,d).getDay()]};
+  // Blokada: po tej godzinie (czas polski) w dniu treningu nie można nic zmieniać
+  const LOCK_HOUR = 20;
+  let serverOffset = 0; // różnica między zegarem telefonu a serwerem Firebase
+  function warsaw(){
+    const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"})
+      .formatToParts(new Date(Date.now() + serverOffset));
+    const g = t => parts.find(p => p.type === t).value;
+    return {key: g("year")+"-"+g("month")+"-"+g("day"), hour: +g("hour")};
   }
+  let todayKey = warsaw().key, hourNow = warsaw().hour;
+  let DAYS = ALL_DAYS.filter(d => d >= todayKey);
+  const isLocked = d => d < todayKey || (d === todayKey && hourNow >= LOCK_HOUR);
+  const MONTH_KEYS = [...new Set(ALL_DAYS.map(d => d.slice(0,7)))];
+
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const dowOf = key => { const [y,m,d] = key.split("-").map(Number); return new Date(y,m-1,d).getDay(); };
+  const short = key => { const [,m,d] = key.split("-").map(Number); return pad(d)+"."+pad(m); };
+  const isPresent = (day,id) => { const v = data[day]; return !!(v && v[id]); };
+
+  let selected = DAYS[0], data = {}, view = "list";
+  let month = MONTH_KEYS.includes(todayKey.slice(0,7)) ? todayKey.slice(0,7) : MONTH_KEYS[MONTH_KEYS.length-1];
 
   function renderDays(){
-    daysEl.innerHTML = "";
+    $("days").innerHTML = "";
     DAYS.forEach(key => {
-      const f = fmt(key);
       const b = document.createElement("button");
-      b.className = "day";
-      b.type = "button";
+      b.className = "day"; b.type = "button";
       b.setAttribute("aria-pressed", key === selected);
-      b.innerHTML = f.short + "<small>" + f.name + "</small>";
+      b.innerHTML = short(key) + "<small>" + WEEKDAYS[dowOf(key)] + "</small>";
       b.onclick = () => { selected = key; render(); };
-      daysEl.appendChild(b);
+      $("days").appendChild(b);
     });
   }
 
   function renderList(){
-    const present = data[selected] || {};
-    const f = fmt(selected);
-    titleEl.textContent = f.name.charAt(0).toUpperCase()+f.name.slice(1)+", "+f.short;
-    countEl.textContent = "Osób: " + Object.keys(present).length;
-    listEl.innerHTML = "";
-    PEOPLE.forEach((name, i) => {
-      const on = !!present[i];
+    const wd = dowOf(selected);
+    const n = PEOPLE.filter(p => isPresent(selected, p.id)).length;
+    $("dayTitle").textContent = WEEKDAYS[wd].charAt(0).toUpperCase()+WEEKDAYS[wd].slice(1)+", "+short(selected);
+    $("count").textContent = "Osób: " + n;
+    const locked = isLocked(selected);
+    $("lockMsg").hidden = !locked;
+    $("list").innerHTML = "";
+    SORTED.forEach(p => {
+      const on = isPresent(selected, p.id);
       const li = document.createElement("li");
       const b = document.createElement("button");
-      b.type = "button";
-      b.className = "person";
+      b.type = "button"; b.className = "person";
       b.setAttribute("aria-pressed", on);
-      b.innerHTML = '<span class="box">✓</span><span></span>';
-      b.lastChild.textContent = name;
-      b.onclick = () => toggle(selected, i, !on);
+      b.disabled = locked;
+      b.innerHTML = '<span class="box">✓</span><span><span class="nmtxt"></span><small></small></span>';
+      b.querySelector(".nmtxt").textContent = p.name;
+      b.querySelector("small").textContent = p.set.has(wd) ? "w grupie na ten dzień" : "";
+      b.onclick = () => toggle(selected, p.id, !on);
       li.appendChild(b);
-      listEl.appendChild(li);
+      $("list").appendChild(li);
     });
   }
 
-  const MONTHS = ["styczeń","luty","marzec","kwiecień","maj","czerwiec","lipiec","sierpień","wrzesień","październik","listopad","grudzień"];
-  const MONTH_KEYS = [...new Set(ALL_DAYS.map(d => d.slice(0,7)))];
-  let view = "list";
-  let month = MONTH_KEYS.includes(todayKey.slice(0,7)) ? todayKey.slice(0,7) : MONTH_KEYS[MONTH_KEYS.length-1];
+  // Komórka matrycy: znak i klasa
+  function cell(p, day){
+    const exp = p.set.has(dowOf(day)), was = isPresent(day, p.id), past = isLocked(day);
+    if (was && exp) return ["✓","ok"];
+    if (was) return ["+","extra"];
+    if (exp && past) return ["✗","miss"];
+    if (exp) return ["○","pend"];
+    return ["",""];
+  }
+  function monthDays(){ return ALL_DAYS.filter(d => d.slice(0,7) === month); }
+  function score(p, days){
+    const exp = days.filter(d => p.set.has(dowOf(d)));
+    const n = exp.filter(d => isPresent(d, p.id)).length;
+    const m = exp.filter(d => isLocked(d) || isPresent(d, p.id)).length;
+    const x = days.filter(d => !p.set.has(dowOf(d)) && isPresent(d, p.id)).length;
+    return n + " z " + m + (x ? " (+" + x + ")" : "");
+  }
 
   function renderSummary(){
-    const mEl = document.getElementById("months");
-    mEl.innerHTML = "";
+    $("months").innerHTML = "";
     MONTH_KEYS.forEach(k => {
       const [y,m] = k.split("-").map(Number);
       const b = document.createElement("button");
@@ -161,54 +233,77 @@
       b.setAttribute("aria-pressed", k === month);
       b.textContent = MONTHS[m-1] + " " + y;
       b.onclick = () => { month = k; renderSummary(); };
-      mEl.appendChild(b);
+      $("months").appendChild(b);
     });
-    // liczymy treningi, które już się odbyły (do dziś włącznie)
-    const held = ALL_DAYS.filter(d => d.slice(0,7) === month && d <= todayKey);
-    document.getElementById("sumHint").textContent = "Treningi w tym miesiącu do dziś: " + held.length;
-    const ul = document.getElementById("sumList");
-    ul.innerHTML = "";
-    PEOPLE.forEach((name, i) => {
-      const n = held.filter(d => data[d] && data[d][i]).length;
-      const li = document.createElement("li");
-      li.className = "row";
-      li.innerHTML = "<span></span><b>" + n + " z " + held.length + "</b>";
-      li.firstChild.textContent = name;
-      ul.appendChild(li);
+    const days = monthDays();
+    let h = '<table><thead><tr><th class="nm">Osoba</th>' +
+      days.map(d => "<th>" + DOW_NAMES[dowOf(d)] + "<br>" + short(d) + "</th>").join("") +
+      "<th>Razem</th></tr></thead><tbody>";
+    SORTED.forEach(p => {
+      h += '<tr><td class="nm">' + esc(p.name) + "</td>" +
+        days.map(d => { const [c,k] = cell(p,d); return '<td class="' + k + '">' + c + "</td>"; }).join("") +
+        "<td><b>" + score(p, days) + "</b></td></tr>";
     });
+    h += '</tbody><tfoot><tr><td class="nm">Osób na zajęciach</td>' +
+      days.map(d => "<td>" + PEOPLE.filter(p => isPresent(d,p.id)).length + "</td>").join("") + "<td></td></tr></tfoot></table>";
+    $("matrix").innerHTML = h;
+  }
+
+  function downloadCsv(){
+    const days = monthDays();
+    const rows = [["Osoba"].concat(days.map(d => DOW_NAMES[dowOf(d)] + " " + short(d)), ["Razem"])];
+    SORTED.forEach(p => rows.push([p.name].concat(days.map(d => cell(p,d)[0]), [score(p,days)])));
+    rows.push(["Osób na zajęciach"].concat(days.map(d => PEOPLE.filter(p => isPresent(d,p.id)).length), [""]));
+    const csv = "\ufeff" + rows.map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+    a.download = "obecnosc-" + month + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   function render(){
-    document.getElementById("tabList").setAttribute("aria-pressed", view === "list");
-    document.getElementById("tabSum").setAttribute("aria-pressed", view === "sum");
-    document.getElementById("listView").hidden = view !== "list";
-    document.getElementById("sumView").hidden = view !== "sum";
+    $("tabList").setAttribute("aria-pressed", view === "list");
+    $("tabSum").setAttribute("aria-pressed", view === "sum");
+    $("listView").hidden = view !== "list";
+    $("sumView").hidden = view !== "sum";
+    $("main").className = view === "sum" ? "wide" : "";
     if (view === "sum"){ renderSummary(); return; }
-    if (!DAYS.length){ emptyEl.hidden = false; return; }
+    if (!DAYS.length){ $("empty").hidden = false; return; }
     renderDays(); renderList();
   }
-  document.getElementById("tabList").onclick = () => { view = "list"; render(); };
-  document.getElementById("tabSum").onclick = () => { view = "sum"; render(); };
+  $("tabList").onclick = () => { view = "list"; render(); };
+  $("tabSum").onclick = () => { view = "sum"; render(); };
+  $("csvBtn").onclick = downloadCsv;
 
-  function toggle(day, i, value){
-    const r = db.ref("obecnosc/" + day + "/" + i);
+  function toggle(day, id, value){
+    if (isLocked(day)){ render(); return; }
+    const r = db.ref("obecnosc/" + day + "/" + id);
     (value ? r.set(true) : r.remove()).catch(() => {
-      statusEl.textContent = "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.";
+      $("status").textContent = "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.";
     });
   }
 
   render();
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
-
+  function tick(){
+    const w = warsaw();
+    if (w.key === todayKey && w.hour === hourNow) return;
+    todayKey = w.key; hourNow = w.hour;
+    DAYS = ALL_DAYS.filter(d => d >= todayKey);
+    if (!DAYS.includes(selected)) selected = DAYS[0];
+    render();
+  }
+  setInterval(tick, 30000);
+  db.ref(".info/serverTimeOffset").on("value", s => { serverOffset = s.val() || 0; tick(); });
   db.ref(".info/connected").on("value", s => {
-    statusEl.textContent = s.val() ? "Połączono. Zmiany zapisują się automatycznie." : "Brak połączenia z internetem…";
+    $("status").textContent = s.val() ? "Połączono. Zmiany zapisują się automatycznie." : "Brak połączenia z internetem…";
   });
   db.ref("obecnosc").on("value", snap => {
     data = snap.val() || {};
     if (view === "sum") renderSummary(); else if (DAYS.length) renderList();
   }, () => {
-    statusEl.textContent = "Brak dostępu do bazy. Sprawdź konfigurację i reguły Firebase.";
+    $("status").textContent = "Brak dostępu do bazy. Sprawdź konfigurację i reguły Firebase.";
   });
 </script>
 </body>
